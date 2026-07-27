@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Skylark BI Agent</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 20px; }
+  #log { border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: 480px; overflow-y: auto; background: #fafafa; }
+  .msg { margin-bottom: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .user { color: #0b3d91; }
+  .agent { color: #1a1a1a; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: #999; margin-bottom: 2px; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  input { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+  button { padding: 10px 18px; border: none; border-radius: 6px; background: #0b3d91; color: white; font-size: 14px; cursor: pointer; }
+  button:disabled { background: #999; }
+  .hint { color: #888; font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Skylark BI Agent</h1>
+  <div class="sub">Ask about work orders, billing/collection status, or the deal pipeline. Data is pulled live from monday.com.</div>
+
+  <div id="log"></div>
+
+  <form id="form">
+    <input id="input" placeholder="e.g. How's our pipeline looking for the Mining sector?" autocomplete="off" />
+    <button id="send">Send</button>
+  </form>
+  <div class="hint">Try: "What's our total amount receivable by sector?" or "Give me a leadership update on the pipeline"</div>
+
+<script>
+let sessionId = null;
+const log = document.getElementById('log');
+const form = document.getElementById('form');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+
+function addMessage(role, text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = role === 'user' ? 'You' : 'Agent';
+  const body = document.createElement('div');
+  body.textContent = text;
+  wrap.appendChild(label);
+  wrap.appendChild(body);
+  log.appendChild(wrap);
+  log.scrollTop = log.scrollHeight;
+  return body;
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = '';
+  sendBtn.disabled = true;
+  addMessage('user', message);
+  const thinking = addMessage('agent', 'thinking...');
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, message }),
+    });
+    const data = await res.json();
+    sessionId = data.session_id;
+    thinking.textContent = data.reply;
+  } catch (err) {
+    thinking.textContent = 'Something went wrong talking to the backend: ' + err;
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+});
+</script>
+</body>
+</html>
